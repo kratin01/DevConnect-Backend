@@ -25,7 +25,7 @@ authRouter.post("/signup", async (req, res) => {
     });
     const savedUser = await user.save();
     const token = savedUser.getJWT();
-    res.cookie("token", token, { expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
+    res.cookie("token", token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
 
     return res.status(200).json({ message: "User created successfully", savedUser });
 
@@ -40,17 +40,17 @@ authRouter.post("/login", async (req, res) => {
     const user = await User.findOne({ email: email });
 
     if (!user) {
-      return res.status(404).send("Invaild Credentials!");
+      return res.status(404).send("Invalid credentials.");
     }
 
     const isValid = await user.validatePassword(password);
 
     if (!isValid) {
-      return res.status(404).send("Invaild Credentials!");
+      return res.status(404).send("Invalid credentials.");
     }
 
     const token = user.getJWT();
-    res.cookie("token", token, { expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
+    res.cookie("token", token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
 
     return res.status(200).json({ message: "User Login Successfully", user });
 

@@ -53,12 +53,15 @@ const userSchema = new Schema(
         "https://media.istockphoto.com/id/1130884625/vector/user-member-vector-icon-for-ui-user-interface-or-profile-face-avatar-app-in-circle-design.jpg?s=612x612&w=0&k=20&c=1ky-gNHiS2iyLsUPQkxAtPBWH1BZt0PKBB1WBtxQJRE=",
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: { transform(_doc, value) { delete value.password; return value; } },
+  }
 );
 
 userSchema.methods.getJWT = function () {
   const user = this;
-  const token = jwt.sign({ _id: user._id }, "Mainhibataunga@12", {
+  const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, {
     expiresIn: "1d",
   });
 

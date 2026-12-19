@@ -19,7 +19,7 @@ export const getAcceptedRequestTemplate = async (fromUser, loggedInUser) => {
       /{{loggedInUser_firstName}}/g,
       loggedInUser.firstName
     );
-    template = template.replace(/{{app_url}}/g, "https://devconnect.services");
+    template = template.replace(/{{app_url}}/g, process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || "/");
 
     return template;
   } catch (error) {

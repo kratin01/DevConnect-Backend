@@ -4,7 +4,7 @@ import { sesClient } from "./sesClient.js";
 const createSendEmailCommand = (subject, htmlBody, textBody, toAddress) => {
   return new SendEmailCommand({
     Destination: {
-      ToAddresses: ["kratinaggarwal8750@gmail.com"],
+      ToAddresses: [toAddress],
     },
     Message: {
       Body: {
@@ -22,15 +22,16 @@ const createSendEmailCommand = (subject, htmlBody, textBody, toAddress) => {
         Data: subject,
       },
     },
-    Source: "kratin@devconnect.services",
+    Source: process.env.SES_FROM,
   });
 };
 
 /**
  * Send an email using AWS SES
  */
-const sendEmail = async (subject, htmlBody, textBody) => {
-  const sendEmailCommand = createSendEmailCommand(subject, htmlBody, textBody);
+const sendEmail = async (subject, htmlBody, textBody, toAddress) => {
+  if (process.env.DISABLE_EMAIL !== "false" || !process.env.SES_FROM || !toAddress) return;
+  const sendEmailCommand = createSendEmailCommand(subject, htmlBody, textBody, toAddress);
 
   try {
     return await sesClient.send(sendEmailCommand);

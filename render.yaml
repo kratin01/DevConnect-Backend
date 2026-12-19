@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: kratin-devconnect
+    runtime: node
+    plan: free
+    buildCommand: npm ci && git clone --depth 1 --branch main https://github.com/kratin01/DevConnect.git web && npm ci --prefix web --include=dev && npm run build --prefix web
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_DB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SERVE_WEB
+        value: "true"
+      - key: DISABLE_EMAIL
+        value: "true"

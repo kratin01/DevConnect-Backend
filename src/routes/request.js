@@ -77,7 +77,7 @@ requestRouter.post(
       const data = await request.save();
 
       try {
-        if (status === "accepted") {
+        if (status === "accepted" && process.env.DISABLE_EMAIL === "false" && process.env.SES_FROM) {
           const fromUser = await User.findById(request.fromUserId);
 
           const subject = "Your Connection Request Has Been Accepted! 🎉";
@@ -85,7 +85,7 @@ requestRouter.post(
             fromUser,
             loggedInUser
           );
-          const textBody = `Hi ${fromUser.firstName}, your connection request to ${loggedInUser.firstName} has been accepted. You can now connect and collaborate with them! Visit your profile at https://devconnect.services to see more.`;
+          const textBody = `Hi ${fromUser.firstName}, your connection request to ${loggedInUser.firstName} has been accepted. You can now connect and collaborate with them!`;
 
           // Check if the template was loaded successfully
           if (htmlBody) {

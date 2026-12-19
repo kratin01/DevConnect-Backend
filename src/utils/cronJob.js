@@ -16,7 +16,6 @@ cron.schedule("0 8 * * *", async () => {
         createdAt: { $gte: start, $lte: end },
       })
       .populate("fromUserId toUserId");
-    console.log(requests);
     const listofEmails = [
       ...new Set(requests.map((req) => req.toUserId.email)),
     ];
@@ -27,7 +26,7 @@ cron.schedule("0 8 * * *", async () => {
     for (const email of listofEmails) {
       try {
         // in sendEmail function we send subject, htmlBody, textBody
-        const mailssent = await sendEmail(
+        await sendEmail(
           "Pending Connection Requests Reminder",
           `<p>Dear User,${email}</p>
         <p>This is a gentle reminder that you have pending connection requests on DevConnect that are older than 24 hours. Please take a moment to review and respond to these requests.</p>
@@ -37,7 +36,8 @@ cron.schedule("0 8 * * *", async () => {
         This is a gentle reminder that you have pending connection requests on DevConnect that are older than 24 hours. Please take a moment to review and respond to these requests.
         Thank you for being a valued member of our community!
         Best regards,
-        The DevConnect Team`
+        The DevConnect Team`,
+          email
         );
         // console.log("Mails sent", mailssent);
       } catch (error) {

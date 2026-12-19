@@ -1,91 +1,70 @@
 import { Server } from "socket.io";
-import crypto from "crypto";
+import cookieParser from "cookie-parser";
+import { sessionUser } from "../middlewares/auth.js";
 import Chat from "../models/chat.js";
-import connectionRequest from "../models/connectionRequest.js";
+import ConnectionRequest from "../models/connectionRequest.js";
 
-const getSecretRoomId = (userId, targetUserId) => {
-  return crypto
-    .createHash("sha256")
-    .update([userId, targetUserId].sort().join("$"))
-    .digest("hex");
-};
+const room = (user, target) => [user, target].sort().join(":");
 
-const initializeSocket = (server) => {
+export async function connected(userId, targetUserId) {
+  if (typeof targetUserId !== "string" || !/^[a-f0-9]{24}$/i.test(targetUserId)) return false;
+  return ConnectionRequest.exists({
+    status: "accepted",
+    $or: [
+      { fromUserId: userId, toUserId: targetUserId },
+      { fromUserId: targetUserId, toUserId: userId },
+    ],
+  });
+}
+
+export default function initializeSocket(server, prefix) {
   const io = new Server(server, {
+    path: prefix + "/socket.io",
     cors: {
-      origin: "http://localhost:5173",
+      origin: process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173",
+      credentials: true,
     },
   });
-  
-
-  io.on("connection", (socket) => {
-    // console.log("A user connected:", socket.id);
-
-    socket.on("joinChat", ({ firstName, userId, targetUserId }) => {
-      //so what happen here is if user 1 joins the room and user 2 also joins the room with same room id then they can talk to each other beacause they are in same room
-      const roomId = getSecretRoomId(userId, targetUserId);
-
-      //socket join is very important because it allows us to join a specific room
-      socket.join(roomId);
-      console.log(firstName + " Joined room: ", roomId);
-    });
-
-    //now it's backend job to send this message to the target user if he is in the room
-    socket.on(
-      "sendMessage",
-      async ({ firstName, lastName, userId, targetUserId, text }) => {
-        try {
-          //Checking weather they are friends or not
-          const isTheyFrnd = await connectionRequest.findOne({
-            $or: [
-              {
-                toUserId: targetUserId,
-                fromUserId: userId,
-                status: "accepted",
-              },
-              {
-                toUserId: userId,
-                fromUserId: targetUserId,
-                status: "accepted",
-              },
-            ],
-          });
-          if (!isTheyFrnd) {
-            return;
-          }
-
-          const roomId = getSecretRoomId(userId, targetUserId);
-          //   console.log(firstName + " " + text);
-
-          let chat = await Chat.findOne({
-            participants: { $all: [userId, targetUserId] },
-          });
-
-          if (!chat) {
-            chat = new Chat({
-              participants: [userId, targetUserId],
-              messages: [],
-            });
-          }
-
-          chat.messages.push({ senderId: userId, text });
-          await chat.save();
-
-          // Emit the message to the room
-
-          io.to(roomId).emit("messageReceived", { firstName, lastName, text });
-        } catch (error) {
-          console.log("Error in sendMessage:", error);
-        }
-      }
-    );
-
-    socket.on("disconnect", () => {
-      console.log("User disconnected:", socket.id);
-    });
+  io.engine.use(cookieParser());
+  io.use(async (socket, next) => {
+    try {
+      const user = await sessionUser(socket.request.cookies.token);
+      socket.data.user = { senderId: String(user._id), firstName: user.firstName, lastName: user.lastName };
+      next();
+    } catch { next(new Error("Please sign in again")); }
   });
 
-  return io;
-};
+  io.on("connection", socket => {
+    const sender = socket.data.user;
+    const userId = sender.senderId;
 
-export default initializeSocket;
+    socket.on("joinChat", async (payload, done) => {
+      const target = payload?.targetUserId;
+      try {
+        if (!(await connected(userId, target))) return done?.(false);
+        await socket.join(room(userId, target));
+        done?.(true);
+      } catch { if (typeof done === "function") done(false); }
+    });
+
+    socket.on("sendMessage", async (payload, done) => {
+      const target = payload?.targetUserId;
+      const text = typeof payload?.text === "string" ? payload.text.trim() : "";
+      try {
+        if (!text || text.length > 4000 || !(await connected(userId, target))) return done?.(false);
+        const participants = [userId, target].sort();
+        const existing = await Chat.findOne({ participants: { $all: participants } }).select("_id");
+        const message = { senderId: userId, text };
+        const chat = existing
+          ? await Chat.findByIdAndUpdate(existing._id, { $push: { messages: message } },
+              { new: true, runValidators: true, projection: { messages: { $slice: -1 } } })
+          : await Chat.create({ participants, messages: [message] });
+        io.to(room(userId, target)).emit("messageReceived", {
+          ...sender, text, _id: chat.messages[0]._id,
+        });
+        done?.(true);
+      } catch { if (typeof done === "function") done(false); }
+    });
+  });
+  return io;
+}
