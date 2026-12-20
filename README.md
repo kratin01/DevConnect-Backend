@@ -2,7 +2,7 @@
 
 DevConnect is a full-stack MERN platform designed to help developers discover, connect, and collaborate in real-time. It provides a seamless experience for finding peers, managing professional connections, and engaging in meaningful conversations.
 
-🌐 **Live Project:** [https://devconnect.services/](https://devconnect.services/)
+[Open DevConnect](https://kratin-devconnect.onrender.com/) · [Try the guest demo](https://kratin-devconnect-demo.onrender.com/)
 
 ---
 
@@ -13,18 +13,17 @@ DevConnect is a full-stack MERN platform designed to help developers discover, c
   <img src="https://raw.githubusercontent.com/kratin01/DevConnect/refs/heads/main/public/ss5.png" alt="Screenshot 4" width="250" style="margin: 5px;" />
   <img src="https://raw.githubusercontent.com/kratin01/DevConnect/refs/heads/main/public/ss6.png" alt="Screenshot 5" width="250" style="margin: 5px;" />
 
-## </div>
+</div>
 
 ## 🚀 Features
 
 - **Secure Authentication**: JWT-based authentication (Login / Signup) with password hashing (bcrypt).
 - **User Profile Management**: Create and update a detailed developer profile
 - **Connection Management**: Send, receive, and manage connection requests.
-- **Email Notifications**: Get instant email notifications when a connection request is accepted, powered by Amazon SES.
-- **Daily Reminders**: A daily cron job sends an email at 8 AM with a summary of pending connection requests from the previous day.
+- Optional Amazon SES notifications and scheduled reminders are disabled on the public instance.
 - **Real-time Chat**: Engage in one-on-one real-time conversations with your connections using Socket.io.
 - **RESTful API**: A clean, well-structured, and modular API.
-- **Production Ready**: Deployed on AWS EC2, with the frontend served by Nginx and the backend managed by PM2 for high availability.
+- The Render web service serves the frontend, API and Socket.IO on a single origin.
 
 ---
 
