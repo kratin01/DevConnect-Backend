@@ -25,6 +25,12 @@ The API checks Google's ID token, its audience, verified email and a per-browser
 
 The network endpoint lists incoming, sent and skipped requests alongside accepted connections and their latest messages. Only the sender can withdraw a pending invitation or restore a skipped profile. Chat history, message delivery and typing events require an accepted connection.
 
+## Swipe requests
+
+The feed shows one developer at a time. Swiping left creates an `ignored` request and swiping right creates an `interested` request through `POST /request/send/:status/:userID`. A right swipe sends an empty note. The **Add note** action can include an introduction of up to 240 characters.
+
+**Undo** uses the returned request ID with `DELETE /request/:requestID` to restore the passed profile or withdraw a pending invitation. Only the original sender can undo that decision. An accepted request creates a match and unlocks the conversation. The guest demo keeps these changes in memory.
+
 ## Deployment
 
 The existing Render build fetches the frontend main branch, builds the client, and runs this service with `SERVE_WEB=true`. That mode uses `/api/health`, serves static assets from `web/dist`, and provides Socket.IO at `/api/socket.io`. Publish the frontend first. Email and scheduled jobs remain disabled on the public instance.
