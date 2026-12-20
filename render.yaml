@@ -3,7 +3,14 @@ services:
     name: kratin-devconnect
     runtime: node
     plan: free
-    buildCommand: npm ci && git clone --depth 1 --branch main https://github.com/kratin01/DevConnect.git web && npm ci --prefix web --include=dev && npm run build --prefix web
+    region: singapore
+    buildCommand: >-
+      unset MONGO_DB_URI JWT_SECRET &&
+      npm ci &&
+      frontend=$(mktemp -d) &&
+      git clone --depth 1 --branch main https://github.com/kratin01/DevConnect.git "$frontend" &&
+      npm ci --prefix "$frontend" --include=dev &&
+      npm run build --prefix "$frontend" -- --outDir "$PWD/web/dist" --emptyOutDir
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

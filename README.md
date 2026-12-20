@@ -56,9 +56,7 @@ This project is built using a microservice architecture with a separate frontend
 
 ### **Deployment**
 
-- **Cloud Provider**: Amazon Web Services (AWS) EC2
-- **Web Server**: Nginx (for serving the frontend)
-- **Process Manager**: PM2 (for managing the Node.js backend)
+The full app runs on [Render](https://kratin-devconnect.onrender.com/). The backend serves the built frontend, API and WebSocket connections on one origin. Each backend deployment fetches the frontend’s `main` branch into a temporary folder. For frontend-only updates, deploy the latest backend commit again after pushing the frontend. The [guest demo](https://kratin-devconnect-demo.onrender.com/) builds directly from the frontend repository.
 
 ---
 
@@ -83,21 +81,14 @@ npm install
 ### 3. Create a .env file in the root directory
 
 ```bash
-PORT=8000
-CORS_ORIGIN=http://localhost:5173
-
-# MongoDB Connection String
-MONGO_DB_URI="your_mongodb_connection_string"
-
-# JSON Web Token Secret
-JWT_SECRET="your_super_strong_jwt_secret"
-
-# AWS Simple Email Service (SES) Credentials
-AWS_SES_ACCESS_KEY="your_aws_ses_access_key"
-AWS_SES_SECRET="your_aws_ses_secret_key"
-AWS_REGION="your_aws_region" # e.g., us-east-1
-SENDER_EMAIL_ADDRESS="your_verified_ses_sender_email"
+PORT=7777
+CLIENT_ORIGIN=http://localhost:5173
+MONGO_DB_URI=mongodb://127.0.0.1:27017/devconnect_local
+DISABLE_EMAIL=true
+# Supply a unique random JWT_SECRET in this untracked file before starting.
 ```
+
+Keep `.env` private. Generate a fresh signing value for each environment. The live deployment reads its settings from Render. Email is optional and off by default.
 
 ### 4. Run the development server
 
@@ -111,7 +102,6 @@ npm run server
 - JWT-based authentication
 - CORS protection
 - Input validation
-- Rate limiting
 - Environment variable protection
 
 ## 📜 License
