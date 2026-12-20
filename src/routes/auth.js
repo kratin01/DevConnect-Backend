@@ -1,71 +1,104 @@
-import express from "express";
-import bcrypt from "bcryptjs";
-import User from "../models/user.js";
-import { signupValidator } from "../utils/validation.js";
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import User from '../models/user.js';
+import { signupValidator } from '../utils/validation.js';
+import { authUser } from '../middlewares/auth.js';
+import { challenge, verifyGoogle, clearChallenge } from '../utils/google.js';
 
-const authRouter = express.Router();
+const router = express.Router();
+const cookie = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+};
+function session(res, user, created = false) {
+  res.cookie('token', user.getJWT(), { ...cookie, maxAge: 8 * 3600000 });
+  res.set('Cache-Control', 'no-store');
+  return res.json(created ? { savedUser: user, created: true } : { user });
+}
+const conflict = (res) =>
+  res
+    .status(409)
+    .json({ message: 'Sign in with your password first. You can connect Google from your profile.' });
 
-authRouter.post("/signup", async (req, res) => {
+router.post('/signup', async (req, res) => {
   try {
     signupValidator(req);
-    const { firstName, lastName, email, password } = req.body;
-    const isAlreadyExist = await User.findOne({ email: email });
-
-    if (isAlreadyExist) {
-      return res.status(403).send("User already exist!");
-    }
-
-    const hashedPasswrod = await bcrypt.hash(password, 10);
-
-    const user = new User({
-      firstName,
-      lastName,
-      email,
-      password: hashedPasswrod,
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+  const { firstName, lastName, email, password } = req.body;
+  try {
+    const user = await User.create({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      password: await bcrypt.hash(password, 12),
     });
-    const savedUser = await user.save();
-    const token = savedUser.getJWT();
-    res.cookie("token", token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
-
-    return res.status(200).json({ message: "User created successfully", savedUser });
-
+    return session(res, user, true);
   } catch (error) {
-    return res.status(401).send("Error: " + error.message);
+    if (error.code === 11000)
+      return res
+        .status(409)
+        .json({ message: 'An account with this email already exists. Try signing in.' });
+    throw error;
   }
 });
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body || {};
+  const user =
+    typeof email === 'string' &&
+    (await User.findOne({ email: email.trim().toLowerCase() }).select('+password +googleSub'));
+  if (!user || !(await user.validatePassword(password)))
+    return res.status(401).json({ message: 'Check your email and password or sign in with Google.' });
+  return session(res, user);
+});
 
-authRouter.post("/login", async (req, res) => {
-  const { email, password } = req.body;
+async function google(req, res) {
+  let info;
   try {
-    const user = await User.findOne({ email: email });
-
-    if (!user) {
-      return res.status(404).send("Invalid credentials.");
-    }
-
-    const isValid = await user.validatePassword(password);
-
-    if (!isValid) {
-      return res.status(404).send("Invalid credentials.");
-    }
-
-    const token = user.getJWT();
-    res.cookie("token", token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires: new Date(Date.now() + 8 * 3600000) }); // 8 hours
-
-    return res.status(200).json({ message: "User Login Successfully", user });
-
-  } catch (error) {
-    return res.status(401).send("Error: " + error.message);
+    info = await verifyGoogle(req.body?.credential, req.cookies.dc_nonce);
+  } catch {
+    return res
+      .status(400)
+      .json({ message: 'Google could not verify this sign-in. Refresh the page and try again.' });
   }
-});
-
-authRouter.post("/logout", async (req, res) => {
+  const { email, firstName, lastName, sub } = info;
+  const account = await User.findOne({ googleSub: sub }).select('+googleSub');
   try {
-    res.clearCookie("token");
-    return res.status(200).send("User logged out successfully!");
+    if (req.user) {
+      const me = await User.findById(req.user._id).select('+password +googleSub');
+      if (!me || !(await me.validatePassword(req.body.password))) {
+        return res.status(403).json({ message: 'Confirm your current password to link Google.' });
+      }
+      if (me.email !== email || me.googleSub || account)
+        return res
+          .status(409)
+          .json({ message: 'Choose an unlinked Google account with the same email.' });
+      const user = await User.findOneAndUpdate(
+        { _id: me._id, googleSub: { $exists: false } },
+        { $set: { googleSub: sub } },
+        { new: true },
+      ).select('+googleSub');
+      if (!user) return conflict(res);
+      clearChallenge(res);
+      return session(res, user);
+    }
+    if (!account && (await User.exists({ email }))) return conflict(res);
+    const user = account || (await User.create({ email, firstName, lastName, googleSub: sub }));
+    clearChallenge(res);
+    return session(res, user, !account);
   } catch (error) {
-    return res.status(401).send("Error: " + error.message);
+    if (error.code === 11000) return conflict(res);
+    throw error;
   }
+}
+router.get('/auth/google', challenge);
+router.post('/auth/google', google);
+router.post('/auth/google/link', authUser, google);
+router.post('/logout', (_req, res) => {
+  clearChallenge(res);
+  res.clearCookie('token', cookie).json({ message: 'Signed out' });
 });
-
-export default authRouter;
+export default router;

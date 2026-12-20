@@ -1,8 +1,8 @@
-import mongoose, { Schema } from "mongoose";
-import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs";
+import mongoose, { Schema } from 'mongoose';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 
-import isEmail from "validator/lib/isEmail.js";
+import isEmail from 'validator/lib/isEmail.js';
 
 const userSchema = new Schema(
   {
@@ -19,50 +19,58 @@ const userSchema = new Schema(
       trim: true,
       required: true,
       unique: true,
-      // validate: {
-      //   validator: (value) => {
-      //     return value.includes("iiitkota.ac.in");
-      //   },
-      //   message: "Your are not allowed",
-      // },
       validate(value) {
         if (!isEmail(value)) {
-          throw new Error("Please enter a valid email");
+          throw new Error('Please enter a valid email');
         }
       },
     },
     password: {
       type: String,
-      required: true,
+      select: false,
+      required() {
+        return !this.googleSub;
+      },
     },
+    googleSub: { type: String, unique: true, sparse: true, select: false },
+    role: { type: String, trim: true, maxlength: 60 },
+    project: { type: String, trim: true, maxlength: 100 },
+    lookingFor: { type: String, trim: true, maxlength: 40 },
+    github: { type: String, trim: true, maxlength: 39 },
+    skills: { type: [String], default: undefined },
+    portrait: { type: Number, min: 0, max: 11 },
+    saved: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     about: {
       type: String,
       maxLength: 250,
-      default: "Hey there! I am using DevConnect.",
+      default: '',
     },
     age: {
       type: Number,
-      min: [18, "Age must be at least 18"],
+      min: [18, 'Age must be at least 18'],
     },
     gender: {
       type: String,
     },
-    profileUrl: {
-      type: String,
-      default:
-        "https://media.istockphoto.com/id/1130884625/vector/user-member-vector-icon-for-ui-user-interface-or-profile-face-avatar-app-in-circle-design.jpg?s=612x612&w=0&k=20&c=1ky-gNHiS2iyLsUPQkxAtPBWH1BZt0PKBB1WBtxQJRE=",
-    },
+    profileUrl: { type: String, default: '' },
   },
   {
     timestamps: true,
-    toJSON: { transform(_doc, value) { delete value.password; return value; } },
-  }
+    toJSON: {
+      transform(_doc, value) {
+        delete value.password;
+        if (value.googleSub) value.googleLinked = true;
+        delete value.googleSub;
+        return value;
+      },
+    },
+  },
 );
 
 userSchema.methods.getJWT = function () {
   const user = this;
   const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, {
-    expiresIn: "1d",
+    expiresIn: '8h',
   });
 
   return token;
@@ -70,12 +78,11 @@ userSchema.methods.getJWT = function () {
 
 userSchema.methods.validatePassword = async function (userInputPassword) {
   const user = this;
-  const hashedPasswrod = user.password;
-  const isPasswordVaild = await bcrypt.compare(
-    userInputPassword,
-    hashedPasswrod
+  return (
+    Boolean(user.password) &&
+    typeof userInputPassword === 'string' &&
+    bcrypt.compare(userInputPassword, user.password)
   );
-  return isPasswordVaild;
 };
 
-export default mongoose.model("User", userSchema);
+export default mongoose.model('User', userSchema);

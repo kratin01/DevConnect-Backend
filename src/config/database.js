@@ -1,12 +1,5 @@
-import mongoose from "mongoose";
-
-export const connectDB = async () => {
-  try {
-    // console.log(process.env.MONGO_DB_URI);
-    await mongoose.connect(process.env.MONGO_DB_URI);
-    // console.log("MongoDB connected successfully!");
-  } catch (err) {
-    console.error("Error connecting to MongoDB:", err.message);
-    process.exit(1);
-  }
-};
+import mongoose from 'mongoose';
+export async function connectDB() {
+  if (!process.env.MONGO_DB_URI) throw new Error('Database configuration missing.');
+  await mongoose.connect(process.env.MONGO_DB_URI);
+}
